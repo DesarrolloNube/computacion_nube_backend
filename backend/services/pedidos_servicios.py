@@ -172,6 +172,15 @@ def crear_pedido_desde_carrito(
                         status_code=409,
                         detail="Un producto del carrito tiene un precio inválido.",
                     )
+                
+
+                # Revisa la cantidad disponible al poner la orden
+                if producto.cantidad_producto < item.cantidad:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Stock insuficiente para '{producto.nombre_producto}'.",
+                    )
+
 
                 total += precio * item.cantidad
                 lineas.append(
@@ -205,6 +214,7 @@ def crear_pedido_desde_carrito(
 
             # Elimina exactamente los ítems procesados.
             for item in items:
+                productos_por_id[item.id_producto].cantidad_producto -= item.cantidad
                 db.delete(item)
 
             # Respeta el orden de las claves foráneas.
