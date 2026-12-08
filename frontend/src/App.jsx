@@ -10,6 +10,7 @@ import Home from "./pages/home.jsx";
 import Productos from "./pages/productos.jsx";
 import ProductoDetalle from "./pages/productoDetail.jsx";
 import Carrito from "./pages/carrito.jsx";
+import Perfil from "./pages/perfil.jsx";
 
 import RecuperarContrasena from "./pages/recuperarContrasena.jsx";
 import RestablecerContrasena from "./pages/restablecerContrasena.jsx";
@@ -46,6 +47,9 @@ function App() {
               path="/restablecer-contrasena"
               element={<RestablecerContrasena />}
             />
+
+            <Route path="/perfil" element={<Perfil />} />
+
           </Routes>
         </main>
 
