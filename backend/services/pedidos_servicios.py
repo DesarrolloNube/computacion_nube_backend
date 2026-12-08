@@ -2,9 +2,12 @@ import logging
 import secrets
 from decimal import Decimal
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Depends, Response
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+from database.db_mysql import get_db
+from sqlalchemy import select, func
+from routers.usuarios_route import quien_es
 
 from models.carrito_modelo import Carrito, CarritoItem
 from models.items_modelo import Producto
@@ -172,7 +175,6 @@ def crear_pedido_desde_carrito(
                         status_code=409,
                         detail="Un producto del carrito tiene un precio inválido.",
                     )
-                
 
                 # Revisa la cantidad disponible al poner la orden
                 if producto.cantidad_producto < item.cantidad:
@@ -180,8 +182,7 @@ def crear_pedido_desde_carrito(
                         status_code=409,
                         detail=f"Stock insuficiente para '{producto.nombre_producto}'.",
                     )
-
-
+                
                 total += precio * item.cantidad
                 lineas.append(
                     (item.id_producto, item.cantidad, precio)
@@ -251,3 +252,46 @@ def crear_pedido_desde_carrito(
             detail="No se pudo completar la compra. "
             "Inténtalo de nuevo.",
         ) from error
+
+#Obtener pedidos por usuario
+def obtener_pedidos_por_id(db: Session, user_id: int):
+    ordenes = db.query(Pedido).filter(Pedido.id_usuario == user_id).first() # buscar por usuario id
+
+    if not ordenes:
+        return None # Si no hay ordenes, regresar nada
+
+    return ordenes
+
+#Obtener pedidos total
+# def obtener_total_pedidos(db: Session) -> list[Pedido]:
+#     stmt = select(Pedido)
+#     return list(db.scalars(stmt).all())
+
+def obtener_total_pedidos(db: Session):
+    stmt = (
+        select (
+            func.concat(Usuario.primer_nombre, " ", Usuario.apellido).label("usuario"),
+            Pedido.fecha,
+            Pedido.total,
+            Pedido.codigo_retiro,
+            Pedido.estado
+        )
+        .join(Usuario, Pedido.id_usuario == Usuario.id)
+    )
+    return db.execute(stmt).mappings().all()
+
+
+# def get_loan_records(db: Session):
+#     stmt = (
+#         select(
+#             Loan.id.label("loan_id"),
+#             Loan.loan_date,
+#             func.concat(Member.first_name, " ", Member.last_name).label("member_name"),
+#             Book.title.label("book_title"),
+#             Loan.quantity,
+#         )
+#         .join(Member, Loan.member_id == Member.id)
+#         .join(Book, Loan.book_id == Book.id)
+#         .order_by(Loan.loan_date.desc())
+#     )
+#     return db.execute(stmt).mappings().all()
