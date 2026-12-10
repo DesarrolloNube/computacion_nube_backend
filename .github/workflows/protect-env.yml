@@ -1,3 +1,9 @@
+name: Protect environment files
+
+on:
+  push:
+  pull_request:
+
 jobs:
   check-env-files:
     name: Check for exposed environment files
