@@ -18,6 +18,7 @@ from models.pedidos_modelo import (
     PedidoRespuesta,
 )
 from models.usuarios_modelo import Usuario
+from services.correo_servicios import plantilla_pedido
 
 
 logger = logging.getLogger(__name__)
@@ -239,8 +240,25 @@ def crear_pedido_desde_carrito(
                 ],
             )
 
+            # Datos del correo de confirmación: (destinatario, asunto, html).
+            # Se arman aquí porque usuario y productos ya están cargados.
+            envio = (
+                usuario.correo,
+                f"Super Ferre - Confirmación de tu pedido {pedido.codigo_retiro}",
+                plantilla_pedido(
+                    nombre=usuario.primer_nombre,
+                    codigo_retiro=pedido.codigo_retiro,
+                    fecha=pedido.fecha,
+                    lineas=[
+                        (productos_por_id[id_producto].nombre_producto, cantidad, precio)
+                        for id_producto, cantidad, precio in lineas
+                    ],
+                    total=pedido.total,
+                ),
+            )
+
         # Solo llegamos aquí si el commit de db.begin() fue satisfactorio.
-        return respuesta
+        return respuesta, envio
 
     except HTTPException:
         raise
