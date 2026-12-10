@@ -1,5 +1,6 @@
 import smtplib
 from email.message import EmailMessage
+from datetime import datetime, timedelta, timezone
 from html import escape
 from config import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
 
@@ -28,6 +29,17 @@ def enviar_correo(destinatario: str, asunto: str, cuerpo_html: str):
         print(f"[correo] Error enviando correo a {destinatario}: {error}", flush=True)
 
 
+#Costa Rica no usa horario de verano: siempre UTC-6
+ZONA_CR = timezone(timedelta(hours=-6))
+
+
+#Cloud SQL guarda los TIMESTAMP en UTC y los devuelve sin zona horaria
+def _hora_costa_rica(fecha: datetime) -> datetime:
+    if fecha.tzinfo is None:
+        fecha = fecha.replace(tzinfo=timezone.utc)
+    return fecha.astimezone(ZONA_CR)
+
+
 def _colones(monto) -> str:
     return f"₡{monto:,.2f}"
 
@@ -44,7 +56,7 @@ def plantilla_pedido(nombre: str, codigo_retiro: str, fecha, lineas: list, total
         </tr>"""
         for producto, cantidad, precio in lineas
     )
-    fecha_texto = fecha.strftime("%d/%m/%Y %H:%M") if fecha else ""
+    fecha_texto = _hora_costa_rica(fecha).strftime("%d/%m/%Y %H:%M") if fecha else ""
 
     return f"""
 <!DOCTYPE html>
