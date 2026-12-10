@@ -1,6 +1,6 @@
 # Super Ferre — Tienda en línea
 
- El proyecto basicamente es una tienda en línea para una ferretería: la gente puede ver el catálogo, buscar y filtrar productos, registrarse, agregar cosas al carrito y hacer una compra simulada que genera un código de retiro. También tiene recuperación de contraseña por correo.
+ El proyecto basicamente es una tienda en línea para una ferretería: la gente puede ver el catálogo, buscar y filtrar productos, registrarse, agregar cosas al carrito y hacer una compra simulada que genera un código de retiro. Al comprar, el cliente recibe un correo con el detalle del pedido, y también hay recuperación de contraseña por correo.
 
 El repo tiene dos partes:
 
@@ -19,8 +19,41 @@ Las dos corren en contenedores de **Docker** y se levantan juntas con `docker co
 | Base de datos | MySQL en Google Cloud SQL (base `superFerrDB`) |
 | Frontend | React 19, Vite, React Router, Axios, Tailwind CSS 4, DaisyUI, lucide-react |
 | Imágenes | Bucket de Google Cloud Storage (`se-ferre-bucket`) |
+| Correo | Gmail por SMTP (`superferre.tienda@gmail.com`) |
 | Infra local | Docker + Docker Compose, Dev Containers de VS Code |
 | CI | GitHub Actions (lint y build del frontend) |
+
+---
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    U[Navegador del usuario] -->|HTTP| FE[Frontend<br/>React + Vite<br/>:5173]
+    FE -->|API REST /api<br/>cookies JWT httponly| BE[Backend<br/>FastAPI<br/>:8000]
+    BE -->|SQLAlchemy + PyMySQL| DB[(Google Cloud SQL<br/>MySQL superFerrDB)]
+    BE -->|SMTP + STARTTLS| MAIL[Gmail<br/>superferre.tienda]
+    FE -->|imágenes de productos| GCS[Google Cloud Storage<br/>se-ferre-bucket]
+```
+
+- **Frontend:** muestra las páginas y llama a la API con Axios. No guarda tokens en `localStorage`: la sesión vive en cookies `httponly` que pone el backend.
+- **Backend:** separado en tres capas:
+  - **routers:** reciben la petición y validan los datos con Pydantic.
+  - **services:** tienen la lógica de negocio (stock, totales, tokens).
+  - **models:** las tablas de SQLAlchemy.
+- **Base de datos:** una sola instancia de Cloud SQL compartida por todo el equipo. La compra corre en una transacción con bloqueo de filas (`SELECT ... FOR UPDATE`), para que dos compras al mismo tiempo no dejen el stock negativo.
+- **Correo:** los correos se envían en segundo plano (`BackgroundTasks`) después de guardar en la base. Si el envío falla, la compra o la solicitud ya quedaron registradas y el error solo se anota en los logs.
+
+---
+
+## Credenciales de prueba
+
+| Rol | Usuario | Contraseña | Correo |
+|---|---|---|---|
+| Cliente | `cliente.prueba` | `Prueba-Ferre-2026` | superferre.tienda@gmail.com |
+| Administrador | _pendiente_ | _pendiente_ | — |
+
+Los correos de `cliente.prueba` (confirmación de compra y recuperación de contraseña) llegan a la bandeja del proyecto `superferre.tienda@gmail.com`. El equipo tiene acceso a esa bandeja.
 
 ---
 
@@ -89,7 +122,7 @@ cp backend/.env.example backend/.env
 | `MYSQL_USER` / `MYSQL_PASSWORD` | Usuario de la base de datos |
 | `SECRET_KEY` | Llave para firmar los JWT. Cualquier texto largo y aleatorio |
 | `REFRESH_SECRET_KEY` | Otra llave aleatoria (opcional, tiene un valor por defecto) |
-| `SMTP_*` | Datos del correo para enviar la recuperación de contraseña. Si se dejan vacíos, el link sale en los logs del backend (ver más abajo) |
+| `SMTP_*` | Datos del correo para enviar la confirmación de compra y la recuperación de contraseña. Si se dejan vacíos, los correos salen en los logs del backend (ver más abajo) |
 | `ID_TIPO_USUARIO_ADMIN` | Opcional. Id del tipo de usuario administrador, por defecto `1` |
 
 Para sacar un `SECRET_KEY` rápido:
@@ -213,7 +246,9 @@ Todas las rutas van con el prefijo `/api`. El detalle completo y para probarlas 
 - `DELETE /items/{id_producto}`: quitar un producto
 
 **Pedidos** (hay que estar logueado)
-- `POST /api/pedidos`: convierte el carrito en un pedido, devuelve el código de retiro y vacía el carrito
+- `POST /api/pedidos`: convierte el carrito en un pedido, descuenta el stock, devuelve el código de retiro, vacía el carrito y envía al cliente un correo con el detalle de la compra
+- `GET /api/pedidos/usuario`: pedidos del usuario de la sesión
+- `GET /api/pedidos/admin`: todos los pedidos con el nombre del cliente (para el dashboard de administración)
 
 ### Cómo funciona la sesión
 
@@ -221,17 +256,32 @@ El login no devuelve el token en el body, lo guarda en cookies `httponly`. El fr
 
 Si se prueba la API con Postman, se hace primero el login y Postman guarda las cookies para las siguientes peticiones.
 
-### Recuperación de contraseña en local
+### Correos (confirmación de compra y recuperación de contraseña)
 
-Si no se configuró el correo (`SMTP_USER` vacío), cuando alguien pide recuperar la contraseña el correo **no se envía**: se imprime en los logs del backend. Para ver el link:
+El backend envía dos correos:
+
+- **Confirmación de compra:** se envía al terminar una compra. Trae el código de retiro, la fecha en hora de Costa Rica, el detalle de los productos y el total.
+- **Recuperación de contraseña:** trae un link para cambiar la contraseña. El link vence a los 30 minutos y sirve una sola vez.
+
+Para que lleguen de verdad, el `.env` tiene que tener los datos del Gmail del proyecto:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=superferre.tienda@gmail.com
+SMTP_PASSWORD=<contraseña de aplicación, pedirla al equipo>
+SMTP_FROM=Super Ferre <superferre.tienda@gmail.com>
+```
+
+`SMTP_PASSWORD` **no** es la contraseña de la cuenta de Gmail. Es una [contraseña de aplicación](https://myaccount.google.com/apppasswords) de 16 letras, que Google solo deja crear si la cuenta tiene activada la verificación en dos pasos. Esa contraseña nunca se sube al repo.
+
+Si no se configuró el correo (`SMTP_USER` vacío), los correos **no se envían**: se imprimen en los logs del backend. Para ver, por ejemplo, el link de recuperación:
 
 ```bash
 docker compose logs -f backend
 ```
 
-Buscas la línea que empieza con `[correo]`, copias el link y lo abres en el navegador. El link vence a los 30 minutos y sirve una sola vez.
-
-Si quieres que llegue el correo de verdad con Gmail, hay que usar una [contraseña de aplicación](https://myaccount.google.com/apppasswords), no la contraseña normal de la cuenta.
+Buscas la línea que empieza con `[correo]`, copias el link y lo abres en el navegador.
 
 ---
 
@@ -264,6 +314,12 @@ Revisa que el `.env` tenga bien los datos y que tu IP esté autorizada en Cloud 
 
 **El frontend no encuentra una librería que alguien más instaló**
 Haz `docker compose up --build -V` para que se reinstalen las dependencias.
+
+**El backend funcionaba y de un día para otro no conecta a la base (`timed out`)**
+El proveedor de internet cambió tu IP pública. Búscala (por ejemplo en https://api.ipify.org) y actualiza tu entrada en las redes autorizadas de Cloud SQL (paso 3).
+
+**No llegan los correos**
+Revisa en los logs del backend si hay una línea `[correo] Error enviando correo`. Lo más común es que `SMTP_PASSWORD` tenga la contraseña normal de Gmail en vez de la contraseña de aplicación. Si `SMTP_USER` está vacío, el correo sale en los logs en lugar de enviarse. Si todo está bien, revisa la carpeta de spam.
 
 **Al cambiar contraseña o pedir el link no pasa nada**
 Revisa que exista la tabla `password_reset_tokens` en la base. El script está en `backend/database/scripts/password_reset_tokens.sql`.
