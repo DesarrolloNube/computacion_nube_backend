@@ -273,12 +273,55 @@ def crear_pedido_desde_carrito(
 
 #Obtener pedidos por usuario
 def obtener_pedidos_por_id(db: Session, user_id: int):
-    ordenes = db.query(Pedido).filter(Pedido.id_usuario == user_id).first() # buscar por usuario id
+    ordenes = (
+        db.query(Pedido)
+        .filter(Pedido.id_usuario == user_id)
+        .order_by(Pedido.fecha.desc(), Pedido.id.desc())
+        .all()
+    )
 
     if not ordenes:
-        return None # Si no hay ordenes, regresar nada
+        return {"ordenes": [], "total": 0}
 
-    return ordenes
+    resultado = []
+
+    for orden in ordenes:
+        detalles = (
+            db.query(
+                DetallePedido.id,
+                DetallePedido.id_producto,
+                Producto.nombre_producto,
+                DetallePedido.cantidad,
+                DetallePedido.precio_unitario,
+            )
+            .join(Producto, DetallePedido.id_producto == Producto.id)
+            .filter(DetallePedido.id_pedido == orden.id)
+            .all()
+        )
+
+        resultado.append({
+            "id": orden.id,
+            "id_usuario": orden.id_usuario,
+            "codigo_retiro": orden.codigo_retiro,
+            "fecha": orden.fecha,
+            "estado": orden.estado,
+            "total": orden.total,
+            "detalles": [
+                {
+                    "id": d.id,
+                    "id_producto": d.id_producto,
+                    "nombre_producto": d.nombre_producto,
+                    "cantidad": d.cantidad,
+                    "precio_unitario": d.precio_unitario,
+                }
+                for d in detalles
+            ],
+        })
+
+    return {
+        "ordenes": resultado,
+        "total": len(resultado),
+    }
 
 #Obtener pedidos total
 # def obtener_total_pedidos(db: Session) -> list[Pedido]:

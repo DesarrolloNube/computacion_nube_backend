@@ -40,7 +40,7 @@ function HomeCarousel() {
 
       <div id="slide2" className="carousel-item relative w-full">
         <img
-          src="https://storage.googleapis.com/se-ferre-bucket/promociones%20/lancoPromo1.webp"
+          src="https://storage.googleapis.com/se-ferre-bucket/promociones%20/maxresdefault.webp"
           className="h-[260px] w-full object-cover "
           alt="Promoción 2"
         />
@@ -53,7 +53,7 @@ function HomeCarousel() {
 
       <div id="slide3" className="carousel-item relative w-full">
         <img
-          src="https://storage.googleapis.com/se-ferre-bucket/banners/banner-calidad.webp"
+          src="https://storage.googleapis.com/se-ferre-bucket/promociones%20/DeWaltBanner.webp"
           className="h-[260px] w-full object-cover "
           alt="Promoción 3"
         />

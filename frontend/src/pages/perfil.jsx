@@ -1,19 +1,37 @@
 
-import { useAuth } from "../context/useAuth";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  UserRound,
-  Package,
-  Mail,
-  Hash,
-} from "lucide-react";
+import { Package } from "lucide-react";
+import { useAuth } from "../context/useAuth";
+import { obtenerPedidosUsuario } from "../services/pedidosServices";
 
 function Perfil() {
   const { user, loadingAuth, isAuthenticated } = useAuth();
 
+  const [pedidos, setPedidos] = useState([]);
+  const [loadingPedidos, setLoadingPedidos] = useState(true);
+  const [errorPedidos, setErrorPedidos] = useState("");
+
+  useEffect(() => {
+    if (!isAuthenticated || loadingAuth) return;
+
+    async function cargarPedidos() {
+      try {
+        const data = await obtenerPedidosUsuario();
+        setPedidos(data.ordenes || []);
+      } catch {
+        setErrorPedidos("No se pudieron cargar tus pedidos.");
+      } finally {
+        setLoadingPedidos(false);
+      }
+    }
+
+    cargarPedidos();
+  }, [isAuthenticated, loadingAuth]);
+
   if (loadingAuth) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="flex min-h-[60vh] items-center justify-center bg-white">
         <span className="loading loading-spinner loading-lg text-warning" />
       </div>
     );
@@ -21,10 +39,8 @@ function Perfil() {
 
   if (!isAuthenticated || !user) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16 text-center">
-        <UserRound size={48} className="mx-auto mb-4 text-gray-400" />
-
-        <h1 className="text-2xl font-bold">
+      <div className="flex min-h-[60vh] flex-col items-center justify-center bg-white px-4 text-center">
+        <h1 className="text-2xl font-bold text-gray-900">
           Inicia sesión
         </h1>
 
@@ -43,114 +59,140 @@ function Perfil() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">
-          Mi cuenta
+    <div className="min-h-full bg-white">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+
+        <h1 className="mb-8 text-3xl font-bold text-gray-900">
+          Mi perfil
         </h1>
 
-        <p className="mt-2 text-gray-500">
-          Consulta tu información personal y tus compras.
-        </p>
-      </div>
-
-      {/* Información del perfil */}
-      <section className="mb-10 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="rounded-full bg-yellow-100 p-3 text-yellow-700">
-            <UserRound size={25} />
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">
-              Información de mi perfil
+        <section className="mb-12">
+          <div className="mb-6 border-b border-gray-200 pb-3">
+            <h2 className="text-xl font-semibold text-gray-900">
+              Información personal
             </h2>
-
-            <p className="text-sm text-gray-500">
-              Datos asociados a tu cuenta.
-            </p>
           </div>
-        </div>
 
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div>
-            <p className="mb-1 text-sm text-gray-500">
-              Nombre de usuario
-            </p>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <p className="mb-1 text-sm text-gray-500">
+                Nombre de usuario
+              </p>
+              <p className="font-medium text-gray-900">
+                {user.username}
+              </p>
+            </div>
 
-            <div className="flex items-center gap-2 font-medium text-gray-900">
-              <UserRound size={18} className="text-gray-400" />
-              {user.username}
+            <div>
+              <p className="mb-1 text-sm text-gray-500">
+                Correo electrónico
+              </p>
+              <p className="font-medium text-gray-900">
+                {user.email}
+              </p>
             </div>
           </div>
+        </section>
 
-          <div>
-            <p className="mb-1 text-sm text-gray-500">
-              Correo electrónico
-            </p>
-
-            <div className="flex items-center gap-2 font-medium text-gray-900">
-              <Mail size={18} className="text-gray-400" />
-              {user.email}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-1 text-sm text-gray-500">
-              ID de usuario
-            </p>
-
-            <div className="flex items-center gap-2 font-medium text-gray-900">
-              <Hash size={18} className="text-gray-400" />
-              {user.user_id}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-1 text-sm text-gray-500">
-              Tipo de cuenta
-            </p>
-
-            <div className="font-medium capitalize text-gray-900">
-              {String(user.tipo_usuario ?? "Cliente")}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Historial de pedidos */}
-      <section>
-        <div className="mb-6 flex items-center gap-3">
-          <div className="rounded-full bg-yellow-100 p-3 text-yellow-700">
-            <Package size={25} />
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">
+        <section>
+          <div className="mb-6 border-b border-gray-200 pb-3">
+            <h2 className="text-xl font-semibold text-gray-900">
               Mis pedidos
             </h2>
-
-            <p className="text-sm text-gray-500">
-              Consulta las compras realizadas desde tu cuenta.
-            </p>
           </div>
-        </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-10 text-center shadow-sm">
-          <Package
-            size={40}
-            className="mx-auto mb-3 text-gray-300"
-          />
+          {loadingPedidos ? (
+            <div className="flex justify-center py-10">
+              <span className="loading loading-spinner loading-lg text-warning" />
+            </div>
+          ) : errorPedidos ? (
+            <p role="alert" className="py-8 text-center text-red-600">
+              {errorPedidos}
+            </p>
+          ) : pedidos.length === 0 ? (
+            <div className="py-10 text-center">
+              <Package
+                size={40}
+                className="mx-auto mb-3 text-gray-300"
+              />
 
-          <h3 className="font-semibold text-gray-800">
-            No hay pedidos disponibles
-          </h3>
+              <h3 className="font-semibold text-gray-800">
+                No hay pedidos disponibles
+              </h3>
 
-          <p className="mt-2 text-sm text-gray-500">
-            Aquí aparecerán tus compras cuando estén disponibles.
-          </p>
-        </div>
-      </section>
+
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-200">
+              {pedidos.map((pedido) => (
+                <article key={pedido.id} className="py-6">
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+                    <div>
+                      <p className="text-sm text-gray-500">
+                        Código de retiro
+                      </p>
+                      <p className="font-medium text-gray-900">
+                        {pedido.codigo_retiro}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Fecha</p>
+                      <p className="font-medium text-gray-900">
+                        {new Date(pedido.fecha).toLocaleDateString("es-CR")}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-gray-500">Total</p>
+                      <p className="font-semibold text-gray-900">
+                        ₡{Number(pedido.total).toLocaleString("es-CR")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <span
+                      className={`badge ${
+                        pedido.estado === "confirmado"
+                          ? "badge-success"
+                          : "badge-warning"
+                      }`}
+                    >
+                      {pedido.estado === "confirmado"
+                        ? "Confirmado"
+                        : "Pendiente"}
+                    </span>
+                  </div>
+
+                  <div className="mt-4">
+                    <p className="mb-2 text-sm font-semibold text-gray-700">
+                      Productos
+                    </p>
+
+                    {pedido.detalles.map((detalle) => (
+                      <div
+                        key={detalle.id}
+                        className="flex justify-between gap-4 py-2 text-sm"
+                      >
+                        <span className="text-gray-600">
+                          {detalle.nombre_producto} - cantidad: {detalle.cantidad}
+                        </span>
+
+                        <span className="font-medium text-gray-900">
+                          ₡{Number(detalle.precio_unitario).toLocaleString("es-CR")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+      </div>
     </div>
   );
 }
