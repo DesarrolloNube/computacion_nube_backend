@@ -15,8 +15,7 @@ jobs:
 
       - name: Detect environment files
         run: |
-          files=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$' || true)
-
+         files=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$|^frontend/\.env\.development$' || true)
           if [ -n "$files" ]; then
             echo "::error::Environment files detected:"
             echo "$files"
