@@ -6,7 +6,7 @@ from fastapi import HTTPException, Depends, Response
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from database.db_mysql import get_db
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from routers.usuarios_route import quien_es
 
 from models.carrito_modelo import Carrito, CarritoItem
@@ -285,10 +285,14 @@ def obtener_pedidos_por_id(db: Session, user_id: int):
 #     stmt = select(Pedido)
 #     return list(db.scalars(stmt).all())
 
-def obtener_total_pedidos(db: Session):
-    stmt = (
+#Columnas que ve el administrador de cada pedido (con el nombre y correo del cliente)
+def _consulta_pedidos_admin():
+    return (
         select (
+            Pedido.id,
+            Pedido.id_usuario,
             func.concat(Usuario.primer_nombre, " ", Usuario.apellido).label("usuario"),
+            Usuario.correo,
             Pedido.fecha,
             Pedido.total,
             Pedido.codigo_retiro,
@@ -296,7 +300,64 @@ def obtener_total_pedidos(db: Session):
         )
         .join(Usuario, Pedido.id_usuario == Usuario.id)
     )
-    return db.execute(stmt).mappings().all()
+
+#Obtener todos los pedidos (dashboard de administración), del más reciente al más viejo
+def obtener_total_pedidos(
+        db: Session,
+        estado: str | None = None,
+        buscar: str | None = None,
+        skip: int = 0,
+        limit: int = 50,
+):
+    stmt = _consulta_pedidos_admin()
+
+    if estado is not None:
+        stmt = stmt.where(Pedido.estado == estado)
+    if buscar:
+        #Busca por código de retiro o por nombre del cliente
+        stmt = stmt.where(
+            or_(
+                Pedido.codigo_retiro.ilike(f"%{buscar}%"),
+                func.concat(Usuario.primer_nombre, " ", Usuario.apellido).ilike(f"%{buscar}%"),
+            )
+        )
+
+    stmt = stmt.order_by(Pedido.fecha.desc(), Pedido.id.desc()).offset(skip).limit(limit)
+    return [dict(fila) for fila in db.execute(stmt).mappings().all()]
+
+#Obtener un pedido con sus productos (detalle para el administrador)
+def obtener_pedido_admin_por_id(db: Session, id_pedido: int):
+    pedido = db.execute(
+        _consulta_pedidos_admin().where(Pedido.id == id_pedido)
+    ).mappings().first()
+
+    if not pedido:
+        return None
+
+    detalles = db.execute(
+        select(
+            DetallePedido.id_producto,
+            Producto.nombre_producto,
+            DetallePedido.cantidad,
+            DetallePedido.precio_unitario,
+            (DetallePedido.cantidad * DetallePedido.precio_unitario).label("subtotal"),
+        )
+        .join(Producto, DetallePedido.id_producto == Producto.id)
+        .where(DetallePedido.id_pedido == id_pedido)
+        .order_by(DetallePedido.id)
+    ).mappings().all()
+
+    return {**pedido, "detalles": [dict(detalle) for detalle in detalles]}
+
+def obtener_pedido_por_id(db: Session, id_pedido: int):
+    return db.query(Pedido).filter(Pedido.id == id_pedido).first()
+
+#Cambia el estado del pedido (por ejemplo, a "confirmado" cuando el cliente lo retira)
+def actualizar_estado_pedido(db: Session, db_pedido: Pedido, estado: str):
+    db_pedido.estado = estado
+    db.commit()
+    db.refresh(db_pedido)
+    return db_pedido
 
 
 # def get_loan_records(db: Session):

@@ -248,7 +248,11 @@ Todas las rutas van con el prefijo `/api`. El detalle completo y para probarlas 
 **Pedidos** (hay que estar logueado)
 - `POST /api/pedidos`: convierte el carrito en un pedido, descuenta el stock, devuelve el código de retiro, vacía el carrito y envía al cliente un correo con el detalle de la compra
 - `GET /api/pedidos/usuario`: pedidos del usuario de la sesión
-- `GET /api/pedidos/admin`: todos los pedidos con el nombre del cliente (para el dashboard de administración)
+
+**Administración de pedidos** (solo administradores)
+- `GET /api/pedidos/admin`: todos los pedidos, del más reciente al más viejo, con el nombre y correo del cliente. Acepta filtros `estado` (`pendiente` o `confirmado`), `buscar` (código de retiro o nombre del cliente), `skip` y `limit`
+- `GET /api/pedidos/admin/{id}`: un pedido con el detalle de sus productos (nombre, cantidad, precio y subtotal)
+- `PATCH /api/pedidos/admin/{id}/estado`: cambia el estado del pedido. Body: `{"estado": "confirmado"}`
 
 ### Cómo funciona la sesión
 
