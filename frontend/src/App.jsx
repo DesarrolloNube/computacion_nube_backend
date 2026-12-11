@@ -11,6 +11,8 @@ import Productos from "./pages/productos.jsx";
 import ProductoDetalle from "./pages/productoDetail.jsx";
 import Carrito from "./pages/carrito.jsx";
 import Perfil from "./pages/perfil.jsx";
+import AdminOrdenes from "./pages/adminOrdenes.jsx";
+import AdminProductos from "./pages/adminProductos.jsx";
 
 import RecuperarContrasena from "./pages/recuperarContrasena.jsx";
 import RestablecerContrasena from "./pages/restablecerContrasena.jsx";
@@ -49,6 +51,8 @@ function App() {
             />
 
             <Route path="/perfil" element={<Perfil />} />
+            <Route path="/admin/ordenes" element={<AdminOrdenes />} />
+            <Route path="/admin/productos" element={<AdminProductos />} />
 
           </Routes>
         </main>
