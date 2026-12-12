@@ -96,3 +96,35 @@ class PedidoRespuesta(BaseModel):
     estado: Literal["pendiente", "confirmado"]
     total: Decimal
     detalles: list[DetallePedidoRespuesta]
+
+
+#Administración de pedidos
+class PedidoAdminResumen(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    id_usuario: int
+    usuario: str
+    correo: str
+    codigo_retiro: str
+    fecha: datetime
+    estado: Literal["pendiente", "confirmado"]
+    total: Decimal
+
+
+class DetallePedidoAdminRespuesta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_producto: int
+    nombre_producto: str
+    cantidad: int
+    precio_unitario: Decimal
+    subtotal: Decimal
+
+
+class PedidoAdminRespuesta(PedidoAdminResumen):
+    detalles: list[DetallePedidoAdminRespuesta]
+
+
+class ActualizacionEstadoPedido(BaseModel):
+    estado: Literal["pendiente", "confirmado"]

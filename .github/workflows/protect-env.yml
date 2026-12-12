@@ -1,0 +1,25 @@
+name: Protect environment files
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check-env-files:
+    name: Check for exposed environment files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect environment files
+        run: |
+         files=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$|^frontend/\.env\.development$' || true)
+          if [ -n "$files" ]; then
+            echo "::error::Environment files detected:"
+            echo "$files"
+            exit 1
+          fi
+
+          echo "No exposed environment files detected."

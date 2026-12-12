@@ -176,6 +176,23 @@ const handleSearch = (e) => {
                         Mi perfil
                       </Link>
                     </li>
+                    {Number(user?.tipo_usuario) === 1 && (
+                      <li className="border-t border-gray-200">
+                        <h2 className="menu-title text-gray-600">Administración</h2>
+                        <ul>
+                          <li>
+                            <Link to="/admin/ordenes" onClick={() => setAccountOpen(false)}>
+                              Órdenes
+                            </Link>
+                          </li>
+                          <li>
+                            <Link to="/admin/productos" onClick={() => setAccountOpen(false)}>
+                              Productos
+                            </Link>
+                          </li>
+                        </ul>
+                      </li>
+                    )}
                     <li>
                       <button type="button" onClick={handleLogout}>
                         Cerrar sesión
