@@ -13,6 +13,7 @@ from services.usuarios_servicios import (
     refrescar_tokens,
     solicitar_recuperacion,
     restablecer_contrasena,
+    test_conexion
 )
 from services.correo_servicios import enviar_correo
 from config import (
@@ -198,3 +199,8 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
     access_token, nuevo_refresh = refrescar_tokens(db, refresh_token)
     poner_cookies(response, access_token, nuevo_refresh)
     return {"message": "Tokens renovados"}
+
+@router.get("/test")
+def retest(db: Session = Depends(get_db)):
+    print('Result is: ', test_conexion)
+    return test_conexion(db)

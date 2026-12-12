@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from jose import jwt, JWTError
 from fastapi import HTTPException, Request, Depends
 from passlib.context import CryptContext
@@ -188,3 +189,7 @@ def cerrar_sesion(db: Session, refresh_token: str | None):
         db.commit()
 
 
+def test_conexion(db: Session):
+    stmt = text("SELECT * FROM test_conexion")
+    resultados = db.execute(stmt).mappings().all()
+    return resultados
